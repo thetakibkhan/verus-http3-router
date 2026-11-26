@@ -1,8 +1,14 @@
 # Phase-1 formal specification — REVIEW-READY PROPOSAL
 
-**Status:** proposed for independent US-010 review. The E02 gate is **NOT passed**. Nothing
-here is approved evidence of P1–P8, and no executable kernel is claimed. This document is the
-behavior contract later phases code and prove against.
+**Status:** E02 specification sign-off **GRANTED** by independent review (GPT-6 Luna High,
+2026-11-26) for a **narrowed example corpus only** — five exact `te` examples, two exact
+multi-defect precedence examples, and the one concrete P5 segment-prefix negative. That approval
+is limited to the specification and those exact examples: it does **not** establish exhaustive
+`te` or defect-precedence coverage, a general P5 theorem, any P1–P8 implementation/theorem claim,
+or release readiness, and it does **not** resolve Section 5 items 1–7 or the adapter/UTF-8 TCB
+assumptions, which all stay **BLOCKED**. Nothing here is approved evidence of P1–P8, and no
+executable kernel is claimed. This document is the behavior contract later phases code and prove
+against.
 
 **Task:** t-spec, E02 US-006..US-010 only. The Phase-0 TCB and all prior Herdsman artifacts are
 preserved.
@@ -37,8 +43,9 @@ empty-table-404 helper-fact attempt (`empty_table_404_check`) remains unverified
 (`empty_table_origin_not_found_proof`) passes; every adversarial row not individually asserted
 in §11 remains **PENDING**/unverified.
 `header_check` exited 1 on a compute-recursion error. The earlier canonicalization-only revision
-returned `10 verified, 0 errors`, but that is historical. No P1–P8 theorem is proved, no broader
-executable example is claimed verified, and no E02 sign-off is made.
+returned `10 verified, 0 errors`, but that is historical. No P1–P8 theorem is proved and no broader
+executable example is claimed verified. The separate E02 **specification** sign-off recorded in §15
+does not change any Verus evidence status.
 
 ---
 
@@ -490,7 +497,8 @@ adapter, dispatch, handlers, and response/stream-error mapping are outside the p
 
 These are conservative defaults, validated at startup and immutable at runtime; they are
 proposed only. Item 6 in §12 stays **BLOCKED** — no figure is approved, and no value becomes
-approved merely because the other Section 5 items or E02 are pending.
+approved merely because other Section 5 items remain blocked or because E02 specification
+sign-off was granted.
 
 ### 10.2 Work bounds
 
@@ -559,6 +567,10 @@ Rows marked Amendment 25 were checked by small-input `by (compute)` example proo
 proofs. Raw-fragment rows are marked Amendment 34 and carry their own evidence note below the
 table; the encoded-`%23` row is now a verified concrete example (Amendment 35), with independent
 review passed with no P0/P1 (`reports/review-encoded-hash-assembly-1.md`), not a universal result.
+Rows marked Amendment 36 were checked by 15 fresh example proofs in
+`proofs/required_canonicalization_deferred_examples.rs`, independently accepted by review 53
+(`reports/review-e02-canonical-boundary-examples-1.md`); they are concrete examples of the
+currently proposed behavior only, not a universal result and not P1/P4 theorem proofs.
 
 | Input `:path` | Expected outcome | Rule | Status |
 |---|---|---|---|
@@ -566,7 +578,7 @@ review passed with no P0/P1 (`reports/review-encoded-hash-assembly-1.md`), not a
 | `/%2e%2e/` | `Err(RootEscape)` | decoded `..` escapes root | Verified (Amendment 25; `c_encoded_dotdot_root_escape`) |
 | `//x` | `Ok((["x"], false))` | collapse repeated separators | Verified (Amendment 25; `c_repeated_sep_leading`) |
 | `/a//b` | `Ok((["a","b"], false))` | collapse repeated separators | Verified (Amendment 25; `c_repeated_sep_interior`) |
-| `/` | `Ok(([], true))` | root | PENDING (not asserted) |
+| `/` | `Ok(([], true))` | root | Verified (Amendment 36; `d_root`) |
 | `/%2F`, `/%2f` | `Err(EncodedSlash)` | encoded slash | Verified (Amendment 25; `c_encoded_slash_upper`, `c_encoded_slash_lower`) |
 | `/%5C`, `/%5c` | `Err(EncodedBackslash)` | encoded backslash | Verified (Amendment 25; `c_encoded_backslash_upper`, `c_encoded_backslash_lower`) |
 | `/%` , `/%2`, `/%zz` | `Err(MalformedEscape)` | malformed escape | Verified (Amendment 25; `c_invalid_percent_truncated_1`, `c_invalid_percent_truncated_2`, `c_invalid_percent_nonhex`) |
@@ -574,21 +586,21 @@ review passed with no P0/P1 (`reports/review-encoded-hash-assembly-1.md`), not a
 | `/a/b`, `/a/b/` | `Ok((["a","b"], false))`, `Ok((["a","b"], true))` | strict trailing slash | Verified (Amendment 25; `c_strict_trailing_slash`) |
 | `/x/../y?/../z` | `Ok((["y"], false))` | query split before decode; dot handling applies to the path only | Verified (Amendment 25; `c_query_dot_interaction`) |
 | `/..` | `Err(RootEscape)` | bare root escape | Verified (Amendment 25; `c_root_escape_bare_dotdot`) |
-| `/%FF` | `Err(InvalidUtf8)` | invalid UTF-8 | Unverified |
-| `/%C0%AF` | `Err(InvalidUtf8)` | overlong UTF-8 | PENDING (not asserted) |
-| `/%00` | `Err(Nul)` | NUL | Unverified |
+| `/%FF` | `Err(InvalidUtf8)` | invalid UTF-8 | Verified (Amendment 36; `d_invalid_utf8_ff`) |
+| `/%C0%AF` | `Err(InvalidUtf8)` | overlong UTF-8 | Verified (Amendment 36; `d_overlong_utf8_c0af`) |
+| `/%00` | `Err(Nul)` | NUL | Verified (Amendment 36; `d_nul_escape`) |
 | `/%252F` | `Err(ResidualEscape)` | double-encoding safety | Verified (Amendment 25; `c_residual_escape`) |
-| `/%25` | `Ok((["%"], false))` | literal percent allowed | PENDING (not asserted) |
-| `/a?x=1` | `Ok((["a"], false))`; query ignored | query split before decode | Unverified |
-| `/a%3Fb` | `Ok((["a?b"], false))` | encoded `?` stays in path | PENDING (not asserted) |
-| `/a/.` | `Ok((["a"], true))` | dot + trailing slash | Unverified |
-| `/a/..` | `Ok(([], true))` | dotdot + trailing slash | Unverified |
-| `/a/../` | `Ok(([], true))` | dotdot + explicit slash | PENDING (not asserted) |
-| `/a/../b/` | `Ok((["b"], true))` | dotdot + trailing slash | PENDING (not asserted) |
-| `/a/./b` | `Ok((["a","b"], false))` | dot removal | PENDING (not asserted) |
-| `/a/%2e%2e/b` | `Ok((["b"], false))` | encoded dotdot | PENDING (not asserted) |
-| `` (empty) | `Err(Empty)` | empty path | PENDING (not asserted) |
-| `a` | `Err(NotOriginForm)` | no leading slash | PENDING (not asserted) |
+| `/%25` | `Ok((["%"], false))` | literal percent allowed | Verified (Amendment 36; `d_literal_percent`) |
+| `/a?x=1` | `Ok((["a"], false))`; query ignored | query split before decode | Verified (Amendment 36; `d_query_ignored`) |
+| `/a%3Fb` | `Ok((["a?b"], false))` | encoded `?` stays in path | Verified (Amendment 36; `d_encoded_question`) |
+| `/a/.` | `Ok((["a"], true))` | dot + trailing slash | Verified (Amendment 36; `d_dot_trailing`) |
+| `/a/..` | `Ok(([], true))` | dotdot + trailing slash | Verified (Amendment 36; `d_dotdot_trailing`) |
+| `/a/../` | `Ok(([], true))` | dotdot + explicit slash | Verified (Amendment 36; `d_dotdot_explicit_slash`) |
+| `/a/../b/` | `Ok((["b"], true))` | dotdot + trailing slash | Verified (Amendment 36; `d_dotdot_trailing_segment`) |
+| `/a/./b` | `Ok((["a","b"], false))` | dot removal | Verified (Amendment 36; `d_dot_removal`) |
+| `/a/%2e%2e/b` | `Ok((["b"], false))` | encoded dotdot | Verified (Amendment 36; `d_encoded_dotdot`) |
+| `` (empty) | `Err(Empty)` | empty path | Verified (Amendment 36; `d_empty`) |
+| `a` | `Err(NotOriginForm)` | no leading slash | Verified (Amendment 36; `d_non_origin_form`) |
 | `/a#fragment` | `Err(NotOriginForm)` | raw `#` fragment delimiter rejected before decode | Verified (Amendment 34; `proofs/required_raw_fragment_followup.rs::raw_fragment_rejected_check`, GREEN: `1 verified, 0 errors`, exit 0, no timeout) |
 | `/a?x=1#fragment` | `Err(NotOriginForm)` | raw `#` after `?` also rejected before decode | Verified (Amendment 34; `raw_fragment_rejected_check`, same run: `1 verified, 0 errors`, exit 0, no timeout) |
 | `/a%23b` | `Ok((["a#b"], false))` | encoded `%23` is path data, `#` preserved | Verified (Amendment 35; `proofs/required_encoded_hash_assembly.rs::encoded_hash_assembly_check`, one run: `1 verified, 0 errors`, exit 0, 3 s, no timeout; independent review passed: `reports/review-encoded-hash-assembly-1.md`, no P0/P1) |
@@ -631,7 +643,11 @@ Rows marked Amendment 26 are fresh selected example proofs in
 `proofs/required_routing_examples.rs`; they are example evidence, not P1–P8 theorem proofs. P5 is
 not proven as a general theorem. Amendment 27's two failed method/OPTIONS first attempts are
 preserved as history; Amendment 28's fresh stepwise follow-up verifies the method-independence and
-explicit-OPTIONS rows.
+explicit-OPTIONS rows. Amendment 37 marks only the five Task 52 route-table boundary examples (zero
+and duplicate IDs, priority endpoints, equal-priority explicit-HEAD conflict, and 405 `Allow`
+ordering) as concrete example-verified; they are example evidence from
+`proofs/required_table_decision_deferred_examples.rs`, not P2/P3 theorem proofs and not a general
+table/priority/405 result.
 
 | Request / table | Expected outcome | Rule | Status |
 |---|---|---|---|
@@ -647,11 +663,16 @@ explicit-OPTIONS rows.
 | `GET /api/users2` vs route `GET /api/users` | `NotFound` | segment prefix, not string prefix (P5) | Concrete negative verified (Amendment 26; `segment_prefix_not_string_prefix_check`); P5 is not proven as a general theorem. |
 | `GET /a/b` with `GET /a/:x` p10 and `GET /a/b` p5 | route with p10 wins | higher priority | Verified (Amendment 26; `higher_priority_winner_check`) |
 | `GET /a/b` with `GET /a/:x` p10 and `GET /a/b` p10 | startup conflict, both named | equal-priority overlap | Verified (Amendment 26; `overlap_and_conflict_check`; `patterns_overlap`/`conflict`/`!no_conflicts`/`!table_wf`) |
+| `GET /a/b` with `GET /a/:x` p0 and `GET /a/b` p4294967295 | max-`u32`-priority route wins | higher priority over the full `u32` range | Verified as one example (Amendment 37; `max_priority_ordering_check`: routes at priorities `0` and `4294967295`, lowest listed first; `best_match` and `match_spec` select the max-priority route). Endpoints only, not a proof over every priority value. |
+| `HEAD /a` with two explicit `HEAD /a` routes at equal priority | startup conflict; table not well formed | equal-priority explicit-HEAD conflict | Verified as one example (Amendment 37; `equal_priority_explicit_head_conflict_check`: `patterns_overlap`, `conflict`, `!no_conflicts`, `!table_wf`). |
+| one route with `id = 0` | startup error; route/table not well formed | nonzero ID (§3.2) | Verified as one example (Amendment 37; `zero_route_id_rejected_check`: `!route_wf`, `!table_wf`). |
+| two routes sharing `id = 7` with different patterns | startup error; table not well formed | unique ID (§3.2) | Verified as one example (Amendment 37; `duplicate_route_id_rejected_check`: `!table_wf`; patterns differ so overlap is not the rejection reason). |
 | `GET /a` and `POST /a` p10 | `no_conflicts`; each method selects its own route | different-method conflict freedom and selection (example only; `route_wf`/`table_wf` not asserted) | Verified (Amendment 28; `method_pair_conflict_freedom_check`, `method_pair_selection_check`: `no_conflicts`, per-method `best_match`, exact GET/POST `Decision::Route` outcomes). Examples only. |
 | `HEAD /a` with only `GET /a` | `Route`, effective GET | HEAD fallback | Verified (Amendment 26; `head_get_fallback_check`) |
 | `HEAD /a` with `HEAD /a` p1 and `GET /a` p100 | explicit HEAD route wins | explicit HEAD precedence | Verified (Amendment 26; `explicit_head_precedence_check`) |
 | `POST /a` only; `HEAD /a` | `MethodNotAllowed { allowed: ["POST"] }` | 405 + Allow | Verified (Amendment 26; `method_not_allowed_405_check`) |
 | `GET /a` only; `POST /a` | `MethodNotAllowed { allowed: ["GET","HEAD"] }` | 405; HEAD implied | Verified (Amendment 26; `method_not_allowed_405_check`) |
+| `PUT /a` with `POST /a`, `GET /a`, `DELETE /a` (table order POST, GET, DELETE) | `MethodNotAllowed { allowed: ["DELETE","GET","HEAD","POST"] }` | 405 `Allow` is lexicographically byte-sorted with HEAD implied by GET | Verified as one example (Amendment 37; `method_not_allowed_ordering_check`). Demonstrates ordering and HEAD insertion; duplicate-route-method deduplication is not exercised. |
 | `GET /a` only; `OPTIONS /a` | `Options { allowed: ["GET","HEAD"] }` | discovery | Verified (Amendment 26; `options_discovery_order_check`; discovery contrast re-verified by Amendment 28 `options_discovery_contrast_check`) |
 | explicit `OPTIONS /a` + `GET /a` | explicit OPTIONS `Route` | explicit precedence | Verified (Amendment 28; `explicit_options_route_win_check`: explicit OPTIONS route wins over the higher-priority GET route; `Decision::Route` route 1, empty captures, effective OPTIONS). Examples only. |
 | `OPTIONS /unknown` | `NotFound` (404) | unknown path | Verified (Amendment 26; `unknown_path_404_check`) |
@@ -699,6 +720,8 @@ explicit-OPTIONS rows.
 | `te: gzip` | `MalformedHeader(InvalidTe)` | only `trailers` | Verified (Amendment 29; `te_invalid_value`) |
 | `te: trailers` | valid | RFC 9114 §4.2 | Verified (Amendment 29; `te_trailers_valid`) |
 | `te: trailers, deflate` (list) | `MalformedHeader(InvalidTe)` | value must be exactly `trailers`; a comma list is a syntactically valid field value but not the literal `trailers` | Verified (Amendment 33; `proofs/required_te_list_stepwise.rs::te_list_stepwise_invalid_check`; five-header ordinary request; `1 verified, 0 errors`, exit 0, no timeout). Example evidence only; single-defect input, no multi-defect precedence claimed. |
+| `te: trailers;q=1` (parameterized value) | `MalformedHeader(InvalidTe)` | value must be exactly `trailers`; `trailers;q=1` is a syntactically valid field value but not the literal `trailers` | Verified as one concrete example (Amendment 38; `proofs/required_e02_header_precedence_examples.rs::te_trailers_parameterized_invalid_check`; five-header ordinary request; Task 58 report `reports/e02-header-precedence-examples.md`; one selected run, `1 verified, 0 errors`, exit 0, no timeout, no retry; independent review `reports/review-e02-header-precedence-examples-1.md` pass, no P0/P1). Example only; other parameterized `te` values are not exhaustively verified and no universal `te` claim is made. |
+| `te: deflate` (other non-`trailers` token) | `MalformedHeader(InvalidTe)` | value must be exactly `trailers`; bare `deflate` is a syntactically valid field value but not the literal `trailers` | Verified as one concrete example (Amendment 38; `proofs/required_e02_header_precedence_examples.rs::te_deflate_value_invalid_check`; five-header ordinary request; Task 58 report; one selected run, `1 verified, 0 errors`, exit 0, no timeout, no retry; independent review `reports/review-e02-header-precedence-examples-1.md` pass, no P0/P1). Example only; other non-`trailers` `te` values are not exhaustively verified and no universal `te` claim is made. |
 | field value containing NUL/CR/LF | `MalformedHeader(InvalidFieldValue)` | RFC 9114 §10.3 | Verified (Amendment 29; `field_value_nul`, `field_value_cr`, `field_value_lf`) |
 | ordinary CONNECT: `:method=CONNECT`, `:authority=example.com:443`, no `:scheme`/`:path` | `HeaderResult::Ok(ValidRequest { method: CONNECT, scheme: None, path: Connect, authority: Some(example.com:443), protocol: None })`; match dispatch separate | RFC 9114 §4.4 | Fresh exact-snapshot header shape verified (Amendment 24; `ordinary_connect_valid_authority_proof`); dispatch not claimed here |
 | CONNECT with `:scheme` or `:path` | `MalformedHeader(InvalidConnect)` | CONNECT form | Verified (Amendment 29; `connect_with_scheme`, `connect_with_path`) |
@@ -719,14 +742,24 @@ explicit-OPTIONS rows.
 | over `max_header_value_bytes` | `MalformedHeader(Limit(HeaderValueBytes))` | numeric limits | Verified (Amendment 30; `header_value_bytes_limit_check`) |
 | over `max_method_bytes` for `:method` | `MalformedHeader(Limit(MethodBytes))` | numeric limits | Verified (Amendment 31; `proofs/required_method_limit_followup.rs::method_bytes_limit_check`; concrete `:method: GET` with `max_method_bytes: 2`; `1 verified, 0 errors`, exit 0, no timeout). Example evidence only. |
 | over `max_method_bytes` for `:protocol` (extended CONNECT) | `MalformedHeader(Limit(MethodBytes))` | numeric limits | Verified (Amendment 33; `proofs/required_protocol_limit_followup.rs::protocol_method_bytes_limit_check`; extended CONNECT with `max_method_bytes: 7`, `:protocol: websocket` (length 9) → `Limit(MethodBytes)`; one run, `1 verified, 0 errors`, exit 0, no timeout). Example evidence only; single-defect input, no multi-defect precedence claimed. |
+| two independent per-header defects: uppercase `Host` at index 0, `connection: keep-alive` at index 1 | `MalformedHeader(UppercaseFieldName)` — the index-0 lowercase gate fires first; the index-1 `ConnectionSpecific` is reached only from a fresh state | earliest field index in the traversal order governs among per-header defects (`validate_headers_from` finishes one header before visiting the next) | Verified as one concrete example (Amendment 38; `proofs/required_e02_header_precedence_examples.rs::multi_defect_first_error_follows_traversal_check`; Task 58 report; one selected run, `1 verified, 0 errors`, exit 0, no timeout, no retry; independent review `reports/review-e02-header-precedence-examples-1.md` pass, no P0/P1). One defect-pair instance only; other pairings and orderings are not exhaustively verified and no universal precedence claim is made. |
+| per-header defect vs final request validation: `x: y` only, and `connection: keep-alive` only | list A `x: y` → `MalformedHeader(MissingPseudo)`; list B `connection: keep-alive` → `MalformedHeader(ConnectionSpecific)` | any per-header scan error aborts before `finalize_headers`, so a scan-time defect precedes a finalization outcome | Verified as one concrete example (Amendment 38; `proofs/required_e02_header_precedence_examples.rs::multi_defect_per_header_before_finalize_check`; Task 58 report; one selected run, `1 verified, 0 errors`, exit 0, no timeout, no retry; independent review `reports/review-e02-header-precedence-examples-1.md` pass, no P0/P1). One concrete instance of each rule only; other defect combinations and other finalization outcomes are not exhaustively verified and no universal precedence claim is made. |
 
-Still PENDING/unrun (must not be read as checked):
+Still PENDING/unverified (must not be read as checked):
 
-- `te` with parameters (for example `te: trailers;q=1`) and any other `te` value: only
-  `te: gzip`, `te: trailers`, and the `trailers, deflate` list are asserted;
-- precedence when several independent malformations are present.
+- `te` values other than the concrete `te: gzip`, `te: trailers`, `te: trailers, deflate`,
+  `te: trailers;q=1`, and `te: deflate` examples are not individually asserted, and no general
+  rule over all `te` values is verified;
+- defect pairings and orderings other than the two concrete precedence examples above — the
+  uppercase-name-then-connection-specific traversal case and the per-header-versus-finalization
+  case — are not individually asserted, and no general precedence rule is verified.
 
-Rows marked Amendment 29, Amendment 30, Amendment 31, or Amendment 33 are concrete selected example
+The concrete `te` parameterized value (`te: trailers;q=1`), the alternative non-`trailers` `te` value
+(`te: deflate`), and the two concrete multi-defect precedence cases are now **verified examples**
+(Amendment 38), not pending. Those four examples are not exhaustive: they do not verify other `te`
+values or other defect-pair combinations, and they are not universal claims.
+
+Rows marked Amendment 29, Amendment 30, Amendment 31, Amendment 33, or Amendment 38 are concrete selected example
 proofs, not P1–P8 theorems. Unmarked or listed-pending cases remain unverified; the independent
 reviewer must confirm the full set.
 
@@ -737,23 +770,25 @@ reviewer must confirm the full set.
 All seven Section 5 items are **blocked and unresolved**. A blocked item is not a decision: the
 proposed behavior below stays unapproved, no item may be treated as settled for implementation,
 and none may be cited as evidence toward E02. Unblocking any item requires an independent reviewer
-(other than the author) to record name, date, comments, and revisions in §15; no such record
-exists for any item. An owner named below is the party that must supply the missing input or the
-sign-off — an owner assignment is not an approval and not a review.
+(other than the author) to record a per-item name, date, comments, and revisions in §15. The §15
+record grants E02 **specification** sign-off for the narrowed example corpus only; it is not a
+per-item Section 5 record and resolves no item. An owner named below is the party that must supply
+the missing input or the sign-off — an owner assignment is not an approval and not a review.
 
 | Item | Proposed decision (unapproved) | Disposition | Accountable owner | Why approval cannot be claimed yet |
 |---|---|---|---|---|
-| 1. Literal/residual `%` after one decode | Reject `%HH` residual text; allow a literal `%` not followed by two hex digits; serialization encodes `%` as `%25` | **BLOCKED** — unresolved | Independent reviewer for sign-off; K2 implementer for the missing executable cases | No independent sign-off exists, and the §11.1 rows that pin this policy are not all asserted on this snapshot: `/%25` → literal `%` is PENDING, and `/%FF` → `InvalidUtf8` and `/%00` → `Nul` are unverified. P4 idempotence remains a later-phase obligation. Double-decode safety and literal-`%` compatibility therefore have no approved evidence. |
-| 2. Doubled separators, root-escaping `..`, encoded backslash, query, dot+trailing | Collapse repeated separators; reject root escape; reject `%5C`/`%5c`; split query before decode and exclude it from routing; preserve trailing slash per §5.4 | **BLOCKED** — unresolved | Independent reviewer for sign-off; K2 implementer for the missing executable cases | No independent sign-off exists, and most concrete cases fixing this behavior are unasserted on this snapshot: `/a/.` and `/a/..` are unverified; `/a?x=1` is unverified; and `/`, `/a%3Fb`, `/a/../`, `/a/../b/`, `/a/./b`, `/a/%2e%2e/b`, the empty path, `a`, and the oversized-path rows are PENDING. Separator/dot/query behavior is pinned only by example proofs, never by an approved normative list. |
-| 3. IDs, duplicates, priority range/ties | `u32` nonzero unique ID; duplicate/zero rejected; `u32` priority; higher wins; equal-priority same-method overlap rejected; different methods independent; explicit HEAD precedence | **BLOCKED** — unresolved | Independent reviewer for sign-off; K3 implementer for the missing table/ID cases | No independent sign-off exists. The GET/POST example asserts only `no_conflicts` and per-method selection; `route_wf`/`table_wf` are explicitly not asserted. No example covers zero or duplicate IDs, the full priority range, or an equal-priority explicit-HEAD conflict, so the ID/priority domains and HEAD precedence stay proposals. |
-| 4. OPTIONS precedence/ordering/unknown path | Explicit OPTIONS wins; discovery for known path; unknown path 404; `*` server-wide; lexicographic sorted/deduped allowed list; HEAD implied by GET | **BLOCKED** — unresolved | Independent reviewer for sign-off; K1/K4 implementers for the missing cases | No independent sign-off exists. Explicit-OPTIONS precedence and discovery ordering rest on single concrete examples (`explicit_options_route_win_check`, `options_discovery_contrast_check`); the 405 `Allow` ordering has no dedicated case; and the empty-table `OptionsStar { allowed: [] }` outcome is an unapproved proposed policy. |
-| 5. Authority/Host and CONNECT scope | RFC 9114 §4.3.1 authority/Host rules; lowercase HTTP/3 field names; scheme-appropriate `valid_authority`/`valid_host`/`valid_authority_port_required` for reg-name and port syntax; bracketed IP-literals validated by the kernel only for framing, nonempty interior, and an unreserved/sub-delims/`:`/`.` character set (admits IPvFuture text), with full IPv6/IPvFuture grammar an explicit adapter precondition; malformed syntax yields `InvalidAuthority`/`InvalidHost`; CONNECT requires a nonempty numeric port; extended CONNECT applies `authority_host_compatible` so a present `host` must match `:authority` (`AuthorityHostMismatch`); ordinary and extended CONNECT forms validated and rejected as `UnsupportedConnect`; SETTINGS negotiation outside kernel | **BLOCKED** — unresolved | Independent reviewer for sign-off; K1 implementer for the kernel cases; adapter implementer for the bracketed IP-literal precondition recorded in `TCB.md` | No independent sign-off exists, and the item depends on an open adapter assumption. The kernel validates bracketed IP-literals only for bracket framing, nonempty interior, and character set; full RFC 3986 IPv6/IPvFuture grammar is delegated to the TQUIC adapter. In `TCB.md` that assumption is **BLOCKED** with no adapter validation evidence recorded and no independent review, and the adapter-supplied `uri_has_authority` bit is unreviewed as well. Approval cannot precede closure of that assumption review. |
-| 6. Numeric safe defaults/envelope | Proposed table in §10.1; startup-validated and immutable; independent sign-off required | **BLOCKED** — unresolved | Independent reviewer for sign-off; project owner for resource-policy justification | No independent sign-off exists and there is no resource-policy or benchmark evidence for any default. `p8_default_envelope_check` verifies only that the proposed values produce the stated arithmetic envelope; it does not justify the values, and §10.1 already labels every figure as proposed for sign-off. |
+| 1. Literal/residual `%` after one decode | Reject `%HH` residual text; allow a literal `%` not followed by two hex digits; serialization encodes `%` as `%25` | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K2 implementer for P4 idempotence in later phases | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Every §11.1 row that pinned this policy is now example-verified on this snapshot (`/%25` → literal `%` by `d_literal_percent`; `/%FF` → `InvalidUtf8` by `d_invalid_utf8_ff`; `/%C0%AF` → `InvalidUtf8` by `d_overlong_utf8_c0af`; `/%00` → `Nul` by `d_nul_escape`; Amendment 36, review 53 passed). Still unverified: P4 idempotence (`p4_idempotence_obligation`), a later-phase obligation with no current-snapshot verdict, and the independent reviewer sign-off recorded in §15. No universal residual-`%` theorem is claimed. |
+| 2. Doubled separators, root-escaping `..`, encoded backslash, query, dot+trailing | Collapse repeated separators; reject root escape; reject `%5C`/`%5c`; split query before decode and exclude it from routing; preserve trailing slash per §5.4 | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K2 implementer for P4 containment/idempotence in later phases | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Every concrete §11.1 row that pinned this behavior is now example-verified on this snapshot (`/a/.` by `d_dot_trailing`; `/a/..` by `d_dotdot_trailing`; `/a?x=1` by `d_query_ignored`; `/a%3Fb` by `d_encoded_question`; `/` by `d_root`; `/a/../` by `d_dotdot_explicit_slash`; `/a/../b/` by `d_dotdot_trailing_segment`; `/a/./b` by `d_dot_removal`; `/a/%2e%2e/b` by `d_encoded_dotdot`; empty by `d_empty`; `a` by `d_non_origin_form`; Amendment 36, review 53 passed), with the repeated-separator, encoded-slash, and encoded-backslash rows already verified under Amendment 25. Still unverified: the oversized path/segment/count `Err(Limit(...))` row (numeric limits, item 6 territory) and the P4 containment/idempotence and separator/dot/query universal claims, none of which this example set proves. No approved normative list yet; the independent reviewer sign-off recorded in §15 is still outstanding. |
+| 3. IDs, duplicates, priority range/ties | `u32` nonzero unique ID; duplicate/zero rejected; `u32` priority; higher wins; equal-priority same-method overlap rejected; different methods independent; explicit HEAD precedence | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K3 implementer for the missing positive/table cases | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Task 52 adds four concrete table/ID/priority examples in `proofs/required_table_decision_deferred_examples.rs`, each one run (`1 verified, 0 errors`, exit 0) and independently reviewed pass (`review-e02-routing-boundary-examples-1.md`, no P0/P1): `zero_route_id_rejected_check` (`id = 0` → `!route_wf`, `!table_wf`), `duplicate_route_id_rejected_check` (shared `id = 7`, different patterns → `!table_wf`), `max_priority_ordering_check` (priorities `0` and `4294967295`; max wins), and `equal_priority_explicit_head_conflict_check` (two equal-priority explicit HEAD routes → `!no_conflicts`, `!table_wf`). Also retained: the GET/POST `no_conflicts`/selection examples, which assert neither `route_wf` nor `table_wf`. Still unverified: a positive accepted `route_wf`/`table_wf` proof, priorities other than the two endpoints, the general ID domain, a generalized HEAD-precedence result, and the §15 reviewer sign-off. These are examples only; no general ID/priority/table theorem is claimed. |
+| 4. OPTIONS precedence/ordering/unknown path | Explicit OPTIONS wins; discovery for known path; unknown path 404; `*` server-wide; lexicographic sorted/deduped allowed list; HEAD implied by GET | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K1/K4 implementers for the missing cases | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Task 52 adds one concrete 405 `Allow` ordering example, `method_not_allowed_ordering_check` (table POST/GET/DELETE, `PUT` request → `[DELETE, GET, HEAD, POST]`; `1 verified, 0 errors`, exit 0; independently reviewed, `review-e02-routing-boundary-examples-1.md` pass), which exercises lexicographic sorting and GET-implies-HEAD insertion. Still unverified or unapproved: a general ordering/deduplication result (the example has no duplicate route methods), the explicit-OPTIONS precedence and discovery rows beyond their single concrete examples (`explicit_options_route_win_check`, `options_discovery_contrast_check`), the empty-table `OptionsStar { allowed: [] }` outcome (still an unapproved proposed policy), and the §15 reviewer sign-off. Examples only; no general OPTIONS/405 theorem is claimed. |
+| 5. Authority/Host and CONNECT scope | RFC 9114 §4.3.1 authority/Host rules; lowercase HTTP/3 field names; scheme-appropriate `valid_authority`/`valid_host`/`valid_authority_port_required` for reg-name and port syntax; bracketed IP-literals validated by the kernel only for framing, nonempty interior, and an unreserved/sub-delims/`:`/`.` character set (admits IPvFuture text), with full IPv6/IPvFuture grammar an explicit adapter precondition; malformed syntax yields `InvalidAuthority`/`InvalidHost`; CONNECT requires a nonempty numeric port; extended CONNECT applies `authority_host_compatible` so a present `host` must match `:authority` (`AuthorityHostMismatch`); ordinary and extended CONNECT forms validated and rejected as `UnsupportedConnect`; SETTINGS negotiation outside kernel | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K1 implementer for the kernel cases; adapter implementer for the bracketed IP-literal precondition recorded in `TCB.md` | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Approval still cannot be claimed, because the item depends on an open adapter assumption. The kernel validates bracketed IP-literals only for bracket framing, nonempty interior, and character set; full RFC 3986 IPv6/IPvFuture grammar is delegated to the TQUIC adapter. Typed adapter-boundary evidence for that assumption and a scoped independent review of it now exist (Task 67; `crates/tquic-adapter/src/lib.rs` and `crates/tquic-adapter/tests/ip_literal.rs`, 9 integration tests, one passing run `9 passed; 0 failed`, exit 0, on `tquic = "=1.6.0"`; reviewed by GPT-6 Luna High in `reports/review-task-67-adapter-fix-3.md`, VERDICT: pass, no P0/P1, that review file records no date). In `TCB.md` the assumption nevertheless stays **BLOCKED**, because that evidence is typed-boundary only: no real HTTP/3 event/list decode, live pre-kernel path, end-to-end request handling, E07, or kernel behavior was exercised, and no reviewer has accepted the premise for the integrated path. The adapter-supplied `uri_has_authority` bit (true iff an exact `:authority` field is present) is likewise covered only at the typed boundary, which the fix review did not separately accept. Item 5 cannot unblock until live HTTP/3 event-path evidence shows grammatically invalid bracketed values are rejected before kernel input, that assumption review is closed in `TCB.md` with an independent reviewer record, and the §15 sign-off is recorded. No universal authority/IP-literal theorem is claimed. |
+| 6. Numeric safe defaults/envelope | Proposed table in §10.1; startup-validated and immutable; independent sign-off required | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; project owner for resource-policy justification | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence, and no figure is approved. There is still no resource-policy or benchmark evidence for any default. `p8_default_envelope_check` verifies only that the proposed values produce the stated arithmetic envelope (`1,079,788,548` comparison units); it proves only arithmetic for the proposed values, not that the values are appropriate, and §10.1 already labels every figure as proposed for sign-off. Item 6 cannot unblock until each default (including `max_method_bytes`) is justified against resource policy and test/benchmark evidence and the §15 sign-off is recorded. |
 | 7. p99 overhead budget | No numeric budget; requires Phase-5 reproducible baseline and US-047 sign-off | **BLOCKED** — unresolved | Project owner + independent reviewer | No p99 budget can be agreed before Phase-5 reproducible baseline evidence (PRD Q22/US-047). |
 
 Blocked items remain unresolved: they are not approvals, not accepted behavior, and not evidence
-for E02. Changing any blocked item to resolved requires the §15 reviewer record, which is still
-PENDING; §12 therefore stays blocked and the E02 gate stays NOT passed.
+for E02. Changing any blocked item to resolved requires an independent reviewer to record a
+per-item decision; the §15 record grants E02 specification sign-off for the narrowed example
+corpus only and does not resolve any Section 5 item. §12 therefore stays blocked.
 
 ---
 
@@ -766,7 +801,16 @@ PENDING; §12 therefore stays blocked and the E02 gate stays NOT passed.
   does not reorder, deduplicate, or select handlers (PRD Q12, US-034).
 - The executable UTF-8 validator is the pinned standard library; the spec predicate
   `is_valid_utf8` models strict RFC 3629 well-formedness, but the validator's implementation is
-  trusted/tested, not proved here. This is recorded in TCB.md.
+  trusted/tested, not proved here. Selected-vector evidence only:
+  `crates/verified-router/tests/utf8_validator_boundary.rs` asserts 35 explicit expected-result
+  vectors across nine RFC 3629 classes (ASCII; valid 2-/3-/4-byte; overlong; surrogate; above
+  U+10FFFF; invalid continuation; truncated) against `std::str::from_utf8` on the pinned Rust
+  1.100.0; one offline run exited 0 (`2 passed; 0 failed`), independently reviewed by GPT-6 Luna
+  High (`reports/review-utf8-validator-boundary-evidence-1.md`, which records no date; no P0/P1,
+  and no independent rerun). Coverage is not exhaustive (no valid
+  `F1..F3` vector, no valid `E1..EC` sample), general equivalence between `std::str::from_utf8`
+  and `is_valid_utf8` remains unproved, and the standard library remains trusted. This is
+  recorded in TCB.md, where the assumption stays **BLOCKED**.
 - The server enforces handler-map completeness and immutability before serving; the kernel only
   returns route IDs (PRD Q27, US-020).
 - Authority is validated but never used to select a route (PRD Q2).
@@ -778,10 +822,17 @@ PENDING; §12 therefore stays blocked and the E02 gate stays NOT passed.
   yet grammatically invalid is not rejected by the kernel and is outside the kernel guarantee. This precondition, not a broadened kernel claim, preserves the RFC-visible
   requirement. Owner: K1 implementer + adapter implementer. Review: independent reviewer must
   confirm the precondition and its adapter test evidence. Recorded in `TCB.md` assumptions log,
-  where the assumption is **BLOCKED**: the adapter does not exist yet, no adapter validation
-  evidence is recorded, no reviewer has confirmed it, and it has not been reviewed or accepted.
-  PRD Section 5 item 5 (§12) cannot unblock until that evidence exists and the review closes.
-  Reg-name and port syntax are modeled directly in the kernel.
+  where the assumption is **BLOCKED**. A typed adapter-boundary implementation and its tests now
+  exist on branch `local/t-adapter-evidence` (worktree `worktrees/t-adapter-evidence`):
+  `crates/tquic-adapter/src/lib.rs` validates the bracketed IPv6/IPvFuture grammar with typed
+  `InvalidAuthority`/`InvalidHost` errors and preserves order/duplicates/bytes, and
+  `crates/tquic-adapter/tests/ip_literal.rs` supplies 9 adapter-boundary integration tests
+  (`9 passed; 0 failed`, exit 0; independent fix review GPT-6 Luna High VERDICT: pass, no P0/P1,
+  `reports/review-task-67-adapter-fix-3.md`). That is typed-boundary evidence only: no real HTTP/3
+  event/list decode, live pre-kernel path, end-to-end request handling, E07, or kernel behavior was
+  exercised, so the assumption stays BLOCKED. PRD Section 5 item 5 (§12) cannot unblock until
+  live-path evidence exists and the review closes. Reg-name and port syntax are modeled directly in
+  the kernel.
 - The route table is built at startup and frozen; no hot reload (PRD Q5).
 - The adapter maps typed kernel outcomes to HTTP responses or HTTP/3 stream errors; the kernel
   does not write network bytes (US-031).
@@ -938,8 +989,8 @@ Current-snapshot bounded runs (pinned Phase-0 toolchain, normal sandbox, 90s cap
   (`/a/b`, `/a/b/`); `c_query_dot_interaction` (`/x/../y?/../z`);
   `c_root_escape_bare_dotdot` (`/..`); `c_residual_escape` (`/%252F`).
 - This canonicalization evidence does not include or claim the routing helper, any unrelated
-  matcher/header row, or any P1–P8 theorem proof. Finding 6 and E02 remain open pending the routing
-  helper and independent re-review.
+  matcher/header row, or any P1–P8 theorem proof. At that point Finding 6 and E02 were open; the
+  independent §15 review now closes the E02 example-scope gate for the narrowed corpus.
 - Routing helper `proofs/required_routing_examples.rs` (w2:p9-owned; imports the live model with
   `include!("routing-spec.rs")`; 15 fresh selected functions; example proofs, **not** P1–P8
   theorem proofs). Each ran once in normal sandbox with the pinned Phase-0 toolchain and a
@@ -962,7 +1013,9 @@ Current-snapshot bounded runs (pinned Phase-0 toolchain, normal sandbox, 90s cap
 - The routing helper itself does not prove GET/POST method independence, explicit OPTIONS route
   precedence, or the full `match_spec` catch-all trailing-flag mismatch; the catch-all row was
   later verified by Amendment 27 and the method/OPTIONS rows by Amendment 28. It claims no header
-  case; `proofs/required_header_examples.rs` remains with w2:pA. Finding 6 and E02 remain open.
+  case; `proofs/required_header_examples.rs` remains with w2:pA. At that point Finding 6 and E02
+  were open; the independent §15 review now closes the E02 example-scope gate for the narrowed
+  corpus.
 - Historical failed method/OPTIONS first attempt (preserved as history; **not current evidence**):
   `proofs/required_method_options_examples.rs` no longer exists in the worktree. Both functions ran
   exactly once with the pinned Phase-0 toolchain, normal sandbox, and a 90s cap, and both
@@ -1007,8 +1060,8 @@ Current-snapshot bounded runs (pinned Phase-0 toolchain, normal sandbox, 90s cap
   `extended_missing_scheme`, `extended_missing_path`; `protocol_non_connect`;
   `header_count_limit`, `header_section_size_limit`.
 - All 28 map to the §11.3 rows marked Amendment 29. The report's still-unrun gaps are listed
-  under §11.3 and remain PENDING. Header evidence still requires independent review; it does not
-  close Finding 6 or E02.
+  under §11.3 and remain PENDING. At that point header evidence still required independent review,
+  and these examples alone did not close Finding 6 or E02.
 - Header authority/CONNECT follow-up `proofs/required_header_authority_connect.rs` (5 fresh
   functions; imports the live model via `#[path = "routing-spec.rs"]`; example proofs, **not**
   P1–P8 theorems). Each ran once with the pinned Phase-0 toolchain (Rust `1.100.0`, Verus
@@ -1072,8 +1125,9 @@ Current-snapshot bounded runs (pinned Phase-0 toolchain, normal sandbox, 90s cap
   with the same pinned environment. This is one concrete example, not a universal claim over all
   over-limit protocol values; headers after `:protocol` are not evaluated and no multi-defect
   precedence is claimed.
-- The remaining still-pending header cases are listed under §11.3. Header evidence still requires
-  holistic independent review; Finding 6 and E02 remain open.
+- The remaining still-pending header cases are listed under §11.3. Header evidence still required
+  holistic independent review at that point; Finding 6 and E02 were open then, and the independent
+  §15 review now closes the E02 example-scope gate for the narrowed corpus.
 - **Superseded:** the three fresh passing shapes above replace the earlier timed-out ordinary
   route/header attempts (`literal_route_match_check`, `minimal_literal_route_check`,
   `decomposed_literal_route_check`, `isolated_literal_route_steps_proof`,
@@ -1098,8 +1152,9 @@ ordinary-origin 404, authority/Host syntax, extended-CONNECT/IPvFuture, the two 
 header rows, the `te` list case, and the `:protocol` over-limit case now have the fresh passing
 shapes listed above; the earlier `empty_table_404_check` helper-fact attempt, the historical
 `te_comma_list_invalid_check` failure, and every adversarial assertion not individually asserted
-remain **PENDING**/unverified. Finding 6
-stays open; no P1–P8 theorem is claimed and E02 is not signed off.
+remain **PENDING**/unverified. At that point Finding 6 was open; the independent §15 review now
+closes the E02 example-scope gate for the narrowed corpus, and cases outside it remain
+unasserted/unverified. No P1–P8 theorem is claimed.
 
 ---
 
@@ -1107,11 +1162,17 @@ stays open; no P1–P8 theorem is claimed and E02 is not signed off.
 
 | Field | Value |
 |---|---|
-| Reviewer | **PENDING** (must be someone other than the author) |
-| Date | PENDING |
-| Comments | PENDING |
-| Revisions | PENDING |
-| E02 gate | **NOT passed** |
+| Reviewer | GPT-6 Luna High (independent; not the author) |
+| Date | 2026-11-26 |
+| Comments | Independent E02 specification sign-off **GRANTED** for the specification and the narrowed adversarial-example corpus in `reports/review-e02-example-corpus-narrowing.md` only. Approval covers exactly five `te` examples (`gzip` → `InvalidTe`; `trailers` → valid; `trailers, deflate` → `InvalidTe`; `trailers;q=1` → `InvalidTe`; `deflate` → `InvalidTe`), two multi-defect precedence examples (uppercase `Host` at index 0 precedes `connection: keep-alive` at index 1; a per-header `ConnectionSpecific` error precedes finalization's `MissingPseudo`), and the one concrete P5 segment-prefix negative (`GET /api/users2` vs `GET /api/users` → `NotFound`). Section 5 items 1–7 and the adapter/UTF-8 TCB assumptions remain **BLOCKED**; no P1–P8 implementation/theorem claim or V1 release readiness is approved. |
+| Revisions | Treat the listed cases as approved examples only; do not imply exhaustive `te` or defect-precedence coverage or a general P5 theorem. Preserve all Section 5/TCB blockers, later-phase proof obligations, and PRD §9 release gates. Reviewer could not quote Task 57 check 3 verbatim (contract absent from its checkout) and relied on available prior-review artifacts for that criterion. |
+| E02 gate | **PASSED — specification sign-off only** |
+
+This grant is scoped to the specification and the exact examples named above. It does not
+establish exhaustive `te` or precedence coverage, a general P5 theorem, any P1–P8
+implementation/theorem claim, release readiness, or resolution of Section 5 items 1–7 or the
+adapter/UTF-8 TCB assumptions; those stay **BLOCKED** and P1–P8 proofs remain **PENDING** as
+later-phase work.
 
 No story is Done on the basis of this proposal. US-003 and US-005 are not marked complete in
 the Phase-0 report. Hosted CI remains open in Phase 0; this task does not change that.

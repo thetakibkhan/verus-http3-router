@@ -448,6 +448,353 @@ proof fn p7_non_http_host_alone_check() {
     assert(validate_headers(headers, ctx, limits) == expected);
 }
 
+// P7 non-HTTP authority presence (user decision, Task 110): with an exact
+// `:authority` field present, the derived target fact is true, so a present
+// `:authority` is validated against uri-host syntax and ACCEPTED when valid
+// instead of being rejected with AuthorityNotAllowed. This is the concrete
+// authority-present counterpart to p7_non_http_host_alone_check.
+proof fn p7_non_http_authority_present_check() {
+    reveal_with_fuel(validate_headers_from, 1);
+    reveal_with_fuel(is_lower_name, 32);
+    reveal_with_fuel(field_value_ok_from, 32);
+    reveal_with_fuel(all_token_chars, 32);
+    reveal_with_fuel(all_scheme_chars, 8);
+    reveal_with_fuel(contains_byte, 32);
+    reveal_with_fuel(find_byte_from, 32);
+    reveal_with_fuel(valid_reg_name_from, 32);
+    reveal_with_fuel(valid_ip_literal_inner_from, 32);
+    reveal_with_fuel(all_digits_from, 32);
+    reveal_with_fuel(scheme_eq_ci_from, 8);
+    reveal(is_pseudo);
+    reveal(is_pseudo_name);
+    reveal(is_field_name);
+    reveal(is_token_char);
+    reveal(valid_method);
+    reveal(is_alpha);
+    reveal(is_scheme_char);
+    reveal(valid_scheme);
+    reveal(is_http_scheme);
+    reveal(ascii_lower);
+    reveal(contains_at);
+    reveal(is_unreserved);
+    reveal(is_sub_delim);
+    reveal(valid_reg_name);
+    reveal(valid_ip_literal);
+    reveal(valid_authority_form);
+    reveal(valid_authority);
+    reveal(valid_host);
+    reveal(valid_authority_port_required);
+    reveal(valid_port);
+    reveal(is_connection_specific);
+    let method: Seq<u8> = seq![b'G', b'E', b'T'];
+    let scheme: Seq<u8> = seq![b'f', b't', b'p'];
+    let path: Seq<u8> = seq![b'/', b'a'];
+    let auth: Seq<u8> = seq![b'a'];
+    let headers = seq![
+        hdr(name_method(), method),
+        hdr(name_scheme(), scheme),
+        hdr(name_path(), path),
+        hdr(name_authority(), auth),
+    ];
+    // Derived presence is true because an exact `:authority` is present.
+    let ctx = HeaderContext { uri_has_authority: true };
+    let limits = default_limits();
+    let st0 = initial_header_state();
+    let st1 = with_method(advance_header_state(st0, name_method(), method), method);
+    let st2 = with_scheme(advance_header_state(st1, name_scheme(), scheme), scheme);
+    let st3 = with_path(advance_header_state(st2, name_path(), path), path);
+    let st4 = with_authority(advance_header_state(st3, name_authority(), auth), auth);
+    let expected = HeaderResult::Ok(ValidRequest {
+        method,
+        scheme: Some(scheme),
+        path: PathForm::Origin(path),
+        authority: Some(auth),
+        protocol: None::<Seq<u8>>,
+    });
+    assert(validate_headers_from(headers, 4, ctx, limits, st4) == expected);
+    assert(validate_headers_from(headers, 3, ctx, limits, st3) == expected);
+    assert(validate_headers_from(headers, 2, ctx, limits, st2) == expected);
+    assert(validate_headers_from(headers, 1, ctx, limits, st1) == expected);
+    assert(validate_headers_from(headers, 0, ctx, limits, st0) == expected);
+    assert(validate_headers(headers, ctx, limits) == expected);
+}
+
+// P7 refinement link (Task 110): the model's authority-presence derivation is
+// exactly exact bounded `:authority` presence, and invoking the validator with
+// that derived fact accepts a present `:authority` (non-HTTP) while a host-only
+// list derives no authority and stays rejected. This ties the shipped
+// `derive_header_context` (presence of an exact `:authority` in the bounded
+// prefix) to the model finalisation fact. Concrete instances only; the general
+// equality is p82_authority_presence_equality below.
+proof fn p7_derived_context_authority_present_check() {
+    reveal_with_fuel(validate_headers_from, 1);
+    reveal(validate_headers);
+    reveal_with_fuel(is_lower_name, 32);
+    reveal_with_fuel(field_value_ok_from, 32);
+    reveal_with_fuel(all_token_chars, 32);
+    reveal_with_fuel(all_scheme_chars, 8);
+    reveal_with_fuel(contains_byte, 32);
+    reveal_with_fuel(find_byte_from, 32);
+    reveal_with_fuel(valid_reg_name_from, 32);
+    reveal_with_fuel(valid_ip_literal_inner_from, 32);
+    reveal_with_fuel(all_digits_from, 32);
+    reveal_with_fuel(scheme_eq_ci_from, 8);
+    reveal(is_pseudo);
+    reveal(is_pseudo_name);
+    reveal(is_field_name);
+    reveal(is_token_char);
+    reveal(valid_method);
+    reveal(is_alpha);
+    reveal(is_scheme_char);
+    reveal(valid_scheme);
+    reveal(is_http_scheme);
+    reveal(ascii_lower);
+    reveal(contains_at);
+    reveal(is_unreserved);
+    reveal(is_sub_delim);
+    reveal(valid_reg_name);
+    reveal(valid_ip_literal);
+    reveal(valid_authority_form);
+    reveal(valid_authority);
+    reveal(valid_host);
+    reveal(valid_authority_port_required);
+    reveal(valid_port);
+    reveal(is_connection_specific);
+    let method: Seq<u8> = seq![b'G', b'E', b'T'];
+    let scheme: Seq<u8> = seq![b'f', b't', b'p'];
+    let path: Seq<u8> = seq![b'/', b'a'];
+    let auth: Seq<u8> = seq![b'a'];
+    let headers = seq![
+        hdr(name_method(), method),
+        hdr(name_scheme(), scheme),
+        hdr(name_path(), path),
+        hdr(name_authority(), auth),
+    ];
+    let limits = default_limits();
+    let limit = limits.max_headers;
+    // Exact bounded presence witnesses the `:authority` at index 3.
+    assert(k1_authority_present(headers, limit)) by {
+        assert(headers[3].name == name_authority());
+    }
+    // The model finalisation fact equals that presence (Task 82 equality).
+    p82_authority_presence_equality(headers, limit);
+    assert(k1_effective_authority(headers, limit));
+    // Invoking with the derived fact accepts the present `:authority`.
+    let ctx = HeaderContext { uri_has_authority: k1_effective_authority(headers, limit) };
+    let st0 = initial_header_state();
+    let st1 = with_method(advance_header_state(st0, name_method(), method), method);
+    let st2 = with_scheme(advance_header_state(st1, name_scheme(), scheme), scheme);
+    let st3 = with_path(advance_header_state(st2, name_path(), path), path);
+    let st4 = with_authority(advance_header_state(st3, name_authority(), auth), auth);
+    let expected = HeaderResult::Ok(ValidRequest {
+        method,
+        scheme: Some(scheme),
+        path: PathForm::Origin(path),
+        authority: Some(auth),
+        protocol: None::<Seq<u8>>,
+    });
+    assert(validate_headers_from(headers, 4, ctx, limits, st4) == expected);
+    assert(validate_headers_from(headers, 3, ctx, limits, st3) == expected);
+    assert(validate_headers_from(headers, 2, ctx, limits, st2) == expected);
+    assert(validate_headers_from(headers, 1, ctx, limits, st1) == expected);
+    assert(validate_headers_from(headers, 0, ctx, limits, st0) == expected);
+    assert(validate_headers(headers, ctx, limits) == expected);
+}
+
+// P7 refinement link, rejection side (Task 110): `host` alone derives no
+// authority, so the same derived fact rejects it as AuthorityNotAllowed.
+proof fn p7_derived_context_host_only_check() {
+    reveal_with_fuel(validate_headers_from, 1);
+    reveal(validate_headers);
+    reveal_with_fuel(is_lower_name, 32);
+    reveal_with_fuel(field_value_ok_from, 32);
+    reveal_with_fuel(all_token_chars, 32);
+    reveal_with_fuel(all_scheme_chars, 8);
+    reveal_with_fuel(contains_byte, 32);
+    reveal_with_fuel(find_byte_from, 32);
+    reveal_with_fuel(valid_reg_name_from, 32);
+    reveal_with_fuel(valid_ip_literal_inner_from, 32);
+    reveal_with_fuel(all_digits_from, 32);
+    reveal_with_fuel(scheme_eq_ci_from, 8);
+    reveal(is_pseudo);
+    reveal(is_pseudo_name);
+    reveal(is_field_name);
+    reveal(is_token_char);
+    reveal(valid_method);
+    reveal(is_alpha);
+    reveal(is_scheme_char);
+    reveal(valid_scheme);
+    reveal(is_http_scheme);
+    reveal(ascii_lower);
+    reveal(contains_at);
+    reveal(is_unreserved);
+    reveal(is_sub_delim);
+    reveal(valid_reg_name);
+    reveal(valid_ip_literal);
+    reveal(valid_authority_form);
+    reveal(valid_authority);
+    reveal(valid_host);
+    reveal(valid_authority_port_required);
+    reveal(valid_port);
+    reveal(is_connection_specific);
+    let method: Seq<u8> = seq![b'G', b'E', b'T'];
+    let scheme: Seq<u8> = seq![b'f', b't', b'p'];
+    let path: Seq<u8> = seq![b'/', b'a'];
+    let hostv: Seq<u8> = seq![b'a'];
+    let headers = seq![
+        hdr(name_method(), method),
+        hdr(name_scheme(), scheme),
+        hdr(name_path(), path),
+        hdr(name_host(), hostv),
+    ];
+    let limits = default_limits();
+    let limit = limits.max_headers;
+    // No exact `:authority` anywhere in the bounded prefix.
+    assert(!k1_authority_present(headers, limit)) by {
+        assert(headers[0].name != name_authority());
+        assert(headers[1].name != name_authority());
+        assert(headers[2].name != name_authority());
+        assert(headers[3].name != name_authority());
+    }
+    p82_authority_presence_equality(headers, limit);
+    assert(!k1_effective_authority(headers, limit));
+    let ctx = HeaderContext { uri_has_authority: k1_effective_authority(headers, limit) };
+    let st0 = initial_header_state();
+    let st1 = with_method(advance_header_state(st0, name_method(), method), method);
+    let st2 = with_scheme(advance_header_state(st1, name_scheme(), scheme), scheme);
+    let st3 = with_path(advance_header_state(st2, name_path(), path), path);
+    let st4 = with_regular(with_host(advance_header_state(st3, name_host(), hostv), hostv));
+    let expected = HeaderResult::Err(HeaderError::AuthorityNotAllowed);
+    assert(validate_headers_from(headers, 4, ctx, limits, st4) == expected);
+    assert(validate_headers_from(headers, 3, ctx, limits, st3) == expected);
+    assert(validate_headers_from(headers, 2, ctx, limits, st2) == expected);
+    assert(validate_headers_from(headers, 1, ctx, limits, st1) == expected);
+    assert(validate_headers_from(headers, 0, ctx, limits, st0) == expected);
+    assert(validate_headers(headers, ctx, limits) == expected);
+}
+
+// P7 ordinary CONNECT authority/Host compatibility (Task 110 amendment): a
+// syntactically valid ordinary CONNECT whose `host` conflicts with `:authority`
+// is rejected with AuthorityHostMismatch, mirroring the ordinary request rule.
+proof fn p7_connect_authority_host_conflict_check() {
+    reveal_with_fuel(validate_headers_from, 1);
+    reveal_with_fuel(is_lower_name, 32);
+    reveal_with_fuel(field_value_ok_from, 32);
+    reveal_with_fuel(all_token_chars, 32);
+    reveal_with_fuel(all_scheme_chars, 8);
+    reveal_with_fuel(contains_byte, 32);
+    reveal_with_fuel(find_byte_from, 32);
+    reveal_with_fuel(valid_reg_name_from, 32);
+    reveal_with_fuel(valid_ip_literal_inner_from, 32);
+    reveal_with_fuel(all_digits_from, 32);
+    reveal_with_fuel(scheme_eq_ci_from, 8);
+    reveal(is_pseudo);
+    reveal(is_pseudo_name);
+    reveal(is_field_name);
+    reveal(is_token_char);
+    reveal(valid_method);
+    reveal(is_alpha);
+    reveal(is_scheme_char);
+    reveal(valid_scheme);
+    reveal(is_http_scheme);
+    reveal(ascii_lower);
+    reveal(contains_at);
+    reveal(is_unreserved);
+    reveal(is_sub_delim);
+    reveal(valid_reg_name);
+    reveal(valid_ip_literal);
+    reveal(valid_authority_form);
+    reveal(valid_authority);
+    reveal(valid_host);
+    reveal(valid_authority_port_required);
+    reveal(valid_port);
+    reveal(is_connection_specific);
+    reveal(authority_host_compatible);
+    reveal(finalize_connect);
+    let auth: Seq<u8> = seq![b'a', b':', b'4', b'4', b'3'];
+    let hostv: Seq<u8> = seq![b'b'];
+    let headers = seq![
+        hdr(name_method(), m_connect()),
+        hdr(name_authority(), auth),
+        hdr(name_host(), hostv),
+    ];
+    let ctx = HeaderContext { uri_has_authority: true };
+    let limits = default_limits();
+    let st0 = initial_header_state();
+    let st1 = with_method(advance_header_state(st0, name_method(), m_connect()), m_connect());
+    let st2 = with_authority(advance_header_state(st1, name_authority(), auth), auth);
+    let st3 = with_regular(with_host(advance_header_state(st2, name_host(), hostv), hostv));
+    let expected = HeaderResult::Err(HeaderError::AuthorityHostMismatch);
+    assert(validate_headers_from(headers, 3, ctx, limits, st3) == expected);
+    assert(validate_headers_from(headers, 2, ctx, limits, st2) == expected);
+    assert(validate_headers_from(headers, 1, ctx, limits, st1) == expected);
+    assert(validate_headers_from(headers, 0, ctx, limits, st0) == expected);
+    assert(validate_headers(headers, ctx, limits) == expected);
+}
+
+// P7 ordinary CONNECT matched `:authority`/`host` is still a valid
+// interpretation: the conflict clause does not over-reject.
+proof fn p7_connect_authority_host_match_check() {
+    reveal_with_fuel(validate_headers_from, 1);
+    reveal_with_fuel(is_lower_name, 32);
+    reveal_with_fuel(field_value_ok_from, 32);
+    reveal_with_fuel(all_token_chars, 32);
+    reveal_with_fuel(all_scheme_chars, 8);
+    reveal_with_fuel(contains_byte, 32);
+    reveal_with_fuel(find_byte_from, 32);
+    reveal_with_fuel(valid_reg_name_from, 32);
+    reveal_with_fuel(valid_ip_literal_inner_from, 32);
+    reveal_with_fuel(all_digits_from, 32);
+    reveal_with_fuel(scheme_eq_ci_from, 8);
+    reveal(is_pseudo);
+    reveal(is_pseudo_name);
+    reveal(is_field_name);
+    reveal(is_token_char);
+    reveal(valid_method);
+    reveal(is_alpha);
+    reveal(is_scheme_char);
+    reveal(valid_scheme);
+    reveal(is_http_scheme);
+    reveal(ascii_lower);
+    reveal(contains_at);
+    reveal(is_unreserved);
+    reveal(is_sub_delim);
+    reveal(valid_reg_name);
+    reveal(valid_ip_literal);
+    reveal(valid_authority_form);
+    reveal(valid_authority);
+    reveal(valid_host);
+    reveal(valid_authority_port_required);
+    reveal(valid_port);
+    reveal(is_connection_specific);
+    reveal(authority_host_compatible);
+    reveal(finalize_connect);
+    let auth: Seq<u8> = seq![b'a', b':', b'4', b'4', b'3'];
+    let headers = seq![
+        hdr(name_method(), m_connect()),
+        hdr(name_authority(), auth),
+        hdr(name_host(), auth),
+    ];
+    let ctx = HeaderContext { uri_has_authority: true };
+    let limits = default_limits();
+    let st0 = initial_header_state();
+    let st1 = with_method(advance_header_state(st0, name_method(), m_connect()), m_connect());
+    let st2 = with_authority(advance_header_state(st1, name_authority(), auth), auth);
+    let st3 = with_regular(with_host(advance_header_state(st2, name_host(), auth), auth));
+    let expected = HeaderResult::Ok(ValidRequest {
+        method: m_connect(),
+        scheme: None::<Seq<u8>>,
+        path: PathForm::Connect,
+        authority: Some(auth),
+        protocol: None::<Seq<u8>>,
+    });
+    assert(validate_headers_from(headers, 3, ctx, limits, st3) == expected);
+    assert(validate_headers_from(headers, 2, ctx, limits, st2) == expected);
+    assert(validate_headers_from(headers, 1, ctx, limits, st1) == expected);
+    assert(validate_headers_from(headers, 0, ctx, limits, st0) == expected);
+    assert(validate_headers(headers, ctx, limits) == expected);
+}
+
 // P7 CONNECT: a well-formed authority-form CONNECT is a valid interpretation
 // (routing/`UnsupportedConnect` is a later stage, not claimed here).
 proof fn p7_connect_valid_check() {

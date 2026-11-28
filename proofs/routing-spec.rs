@@ -1680,7 +1680,11 @@ pub open spec fn finalize_connect(st: HeaderState) -> HeaderResult {
             } else {
                 match st.authority {
                     Some(a) => {
-                        if valid_authority_port_required(a) {
+                        if !valid_authority_port_required(a) {
+                            HeaderResult::Err(HeaderError::InvalidConnect)
+                        } else if !authority_host_compatible(st) {
+                            HeaderResult::Err(HeaderError::AuthorityHostMismatch)
+                        } else {
                             HeaderResult::Ok(ValidRequest {
                                 method: m_connect(),
                                 scheme: None::<Seq<u8>>,
@@ -1688,8 +1692,6 @@ pub open spec fn finalize_connect(st: HeaderState) -> HeaderResult {
                                 authority: Some(a),
                                 protocol: None::<Seq<u8>>,
                             })
-                        } else {
-                            HeaderResult::Err(HeaderError::InvalidConnect)
                         }
                     },
                     None => HeaderResult::Err(HeaderError::InvalidConnect),

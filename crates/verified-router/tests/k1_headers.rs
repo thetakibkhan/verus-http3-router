@@ -128,6 +128,33 @@ fn context_derivation_uses_authority_presence_not_host() {
     assert!(!derive_header_context(&empty, &Limits::default_limits()).uri_has_authority);
 }
 
+#[test]
+fn non_http_present_authority_is_validated_and_accepted() {
+    // User decision: `uri_has_authority` derives from exact `:authority`
+    // presence, so a present and syntactically valid non-HTTP `:authority` is
+    // validated and accepted rather than rejected with AuthorityNotAllowed.
+    let headers = vec![
+        h(b":method", b"GET"),
+        h(b":scheme", b"ftp"),
+        h(b":path", b"/a"),
+        h(b":authority", b"a:443"),
+    ];
+    assert!(derive_header_context(&headers, &Limits::default_limits()).uri_has_authority);
+    let request = ok(&headers);
+    assert_eq!(request.scheme.as_deref(), Some(&b"ftp"[..]));
+    assert_eq!(request.authority.as_deref(), Some(&b"a:443"[..]));
+
+    // A present but syntactically invalid `:authority` still fails authority
+    // syntax, proving validity is still enforced once presence is established.
+    let invalid = vec![
+        h(b":method", b"GET"),
+        h(b":scheme", b"ftp"),
+        h(b":path", b"/a"),
+        h(b":authority", b"bad host"),
+    ];
+    err(&invalid, HeaderError::InvalidAuthority);
+}
+
 // ---------------------------------------------------------------------------
 // US-029: presence, uniqueness, ordering, field-name/value rules
 // ---------------------------------------------------------------------------
@@ -553,6 +580,28 @@ fn ordinary_connect_is_unsupported_but_well_formed() {
     assert_eq!(request.scheme, None);
     assert_eq!(request.authority.as_deref(), Some(&b"example.com:443"[..]));
     assert_eq!(request.protocol, None);
+}
+
+#[test]
+fn ordinary_connect_authority_and_host_must_match() {
+    // Task 110 amendment: the ordinary CONNECT branch also compares `host` with
+    // `:authority`, so a syntactically valid conflict is AuthorityHostMismatch.
+    let conflict = vec![
+        h(b":method", b"CONNECT"),
+        h(b":authority", b"a:443"),
+        h(b"host", b"b"),
+    ];
+    err(&conflict, HeaderError::AuthorityHostMismatch);
+
+    // A matching `host` still yields the valid CONNECT interpretation.
+    let matching = vec![
+        h(b":method", b"CONNECT"),
+        h(b":authority", b"a:443"),
+        h(b"host", b"a:443"),
+    ];
+    let request = ok(&matching);
+    assert_eq!(request.path, PathForm::Connect);
+    assert_eq!(request.authority.as_deref(), Some(&b"a:443"[..]));
 }
 
 #[test]

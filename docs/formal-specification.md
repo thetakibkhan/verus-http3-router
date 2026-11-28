@@ -382,9 +382,10 @@ Example evidence (Amendment 29): `pseudo_missing_method`, `pseudo_missing_path`,
 `pseudo_missing_scheme`, `pseudo_duplicate_method`, `pseudo_duplicate_path`,
 `pseudo_duplicate_authority`, `pseudo_after_regular`, `pseudo_status_undefined`, and
 `pseudo_undefined_name` verify the concrete malformed cases in §11.3. Amendment 30 verifies
-duplicate `host` (`duplicate_host_check`) and duplicate `:protocol` (`duplicate_protocol_check`);
-Amendment 31 verifies the non-http `:authority=a` / `host=b` mismatch as `AuthorityNotAllowed`
-(`non_http_mismatch_not_allowed`).
+duplicate `host` (`duplicate_host_check`) and duplicate `:protocol` (`duplicate_protocol_check`).
+Amendment 31's earlier non-http `:authority=a` / `host=b` mismatch result (`AuthorityNotAllowed`,
+`non_http_mismatch_not_allowed`) is **superseded** by the Task 110 derived-presence rule: that
+conflict is now `AuthorityHostMismatch` (§8.3, §11.3).
 
 ### 8.3 Ordinary requests (RFC 9114 §4.3.1)
 
@@ -406,35 +407,49 @@ Amendment 31 verifies the non-http `:authority=a` / `host=b` mismatch as `Author
   set (unreserved / sub-delims / `:` / `.`, which admits both IPv6 and IPvFuture octets) only; for
   example `[v1.foo]` passes the kernel predicate. The full RFC 3986 IPv6/IPvFuture grammar is an
   explicit adapter precondition, **not** a kernel guarantee (§13 and `TCB.md` assumptions log).
-- For a scheme without mandatory authority, `HeaderContext.uri_has_authority` carries the target
-  fact; when false, a present `:authority`/`host` is rejected with `AuthorityNotAllowed`
-  (RFC 9114 §4.3.1). The accuracy of this adapter-supplied bit and the bracketed IP-literal
-  grammar precondition (§13) are interface assumptions; the rules themselves are encoded in
-  `validate_headers`/`valid_authority`.
+- For a scheme without mandatory authority, `HeaderContext.uri_has_authority` is derived from the
+  ordered field list: it is true iff an exact `:authority` field is present in the bounded prefix,
+  and `host` alone never sets it (user decision, Task 110). The shipped `validate_headers` derives
+  the fact itself via `effective_context`/`derive_header_context` rather than accepting a caller
+  bit; the Verus reference model takes the already-derived value as its explicit `HeaderContext`
+  parameter, and `p7_derived_context_authority_present_check`/`p7_derived_context_host_only_check`
+  connect the two. When the fact is true, a present `:authority` is validated against
+  `uri-host [ ":" port ]` and **accepted when valid**; when it is false, a lone `host` is rejected
+  with `AuthorityNotAllowed` (RFC 9114 §4.3.1). Only the bracketed IP-literal grammar precondition
+  (§13) is an interface assumption; presence derivation and the accept/reject rules are encoded in
+  `validate_headers`.
 - `:protocol` is absent for ordinary requests; its presence with a non-CONNECT method is
   malformed (RFC 9220 §3).
 
 Example evidence (Amendment 29): `authority_empty`, `authority_userinfo`, `uppercase_field_name`,
 `connection_specific_field`, `transfer_encoding_field`, `te_invalid_value`, `te_trailers_valid`,
 `field_value_nul`/`field_value_cr`/`field_value_lf`, and `protocol_non_connect` verify the
-concrete cases in §11.3. Amendment 30 verifies empty `host` (`empty_host_check`), non-http
-`AuthorityNotAllowed` for both `:authority` and `host` (`non_http_authority_not_allowed`,
-`non_http_host_not_allowed`), and `MissingAuthority` (`http_missing_authority_reject`); Amendment
-31 verifies the non-http `:authority=a` / `host=b` mismatch as `AuthorityNotAllowed`
-(`non_http_mismatch_not_allowed`) and the over-limit `:method` `Limit(MethodBytes)` case
-(`method_bytes_limit_check` in `proofs/required_method_limit_followup.rs`). Amendment 33 verifies the
+concrete cases in §11.3. Amendment 30 verifies empty `host` (`empty_host_check`) and
+`MissingAuthority` (`http_missing_authority_reject`); its earlier `non_http_authority_not_allowed`
+row has been **superseded** by the derived-presence rule in Task 110 (a present non-HTTP
+`:authority` is now accepted when valid; see §11.3), while `non_http_host_not_allowed` (host alone)
+remains current. Amendment 31 verifies the over-limit `:method` `Limit(MethodBytes)` case
+(`method_bytes_limit_check` in `proofs/required_method_limit_followup.rs`); its
+`non_http_mismatch_not_allowed` row is likewise **superseded** by Task 110 (a non-HTTP
+`:authority=a` / `host=b` conflict is now `AuthorityHostMismatch`). Amendment 33 verifies the
 `te` list `trailers, deflate` as `InvalidTe` (`te_list_stepwise_invalid_check` in
 `proofs/required_te_list_stepwise.rs`) and the over-limit `:protocol` `Limit(MethodBytes)` case
-(`protocol_method_bytes_limit_check` in `proofs/required_protocol_limit_followup.rs`). The earlier
-TE-list helper `te_comma_list_invalid_check` remains a historical failed attempt only; its failure
-is not the current TE result.
+(`protocol_method_bytes_limit_check` in `proofs/required_protocol_limit_followup.rs`). Task 110 adds
+the derived-presence authority-present case (`p7_non_http_authority_present_check`,
+`p7_derived_context_authority_present_check`, `p7_derived_context_host_only_check`) and the runtime
+regressions `non_http_present_authority_is_validated_and_accepted` and
+`non_http_authority_is_derived_from_headers_not_caller`. The earlier TE-list helper
+`te_comma_list_invalid_check` remains a historical failed attempt only; its failure is not the
+current TE result.
 
 ### 8.4 CONNECT (RFC 9114 §4.4; RFC 9110 §9.3.6; RFC 8441 §4)
 
 - Ordinary CONNECT: `:method = CONNECT`; `:scheme` and `:path` omitted; `:authority` present with
   host and nonempty numeric port. Malformed authority syntax is rejected at ingress with
-  `InvalidAuthority`; a syntactically valid authority missing its port is `InvalidConnect`. A
-  valid form yields `UnsupportedConnect`; it is never path-routed.
+  `InvalidAuthority`; a syntactically valid authority missing its port is `InvalidConnect`. If both
+  `:authority` and `host` are present they MUST match (the same `authority_host_compatible` rule as
+  ordinary requests); a conflict is `AuthorityHostMismatch`. A valid form yields
+  `UnsupportedConnect`; it is never path-routed.
 - Extended CONNECT: `:method = CONNECT`; `:protocol` present and single-valued; `:scheme` and
   `:path` also present; `:authority` present and syntactically valid (optional port). Malformed
   authority syntax is rejected at ingress with `InvalidAuthority`; missing required fields or an
@@ -709,9 +724,10 @@ table/priority/405 result.
 | empty `host` | `MalformedHeader(EmptyAuthority)` | nonempty | Verified (Amendment 30; `empty_host_check`) |
 | `:authority` and lowercase `host` differ | `MalformedHeader(AuthorityHostMismatch)` | same value | Fresh exact-snapshot shape verified (Amendment 24; ordinary HTTPS `:authority=good.example` vs `host=evil.example`, `ordinary_https_authority_host_mismatch_proof`) |
 | `:authority=user@example.com` | `MalformedHeader(AuthorityUserinfo)` | no userinfo for http/https | Verified (Amendment 29; `authority_userinfo`) |
-| `ftp` with `uri_has_authority=false`, present `:authority` | `MalformedHeader(AuthorityNotAllowed)` | no authority when the target disclaims one | Verified (Amendment 30; `non_http_authority_not_allowed`) |
-| `ftp` with `uri_has_authority=false`, present `host` | `MalformedHeader(AuthorityNotAllowed)` | no host when the target disclaims one | Verified (Amendment 30; `non_http_host_not_allowed`) |
-| `ftp` with `uri_has_authority=false`, differing `:authority=a` and `host=b` | `MalformedHeader(AuthorityNotAllowed)` | authority presence rejected before the authority/Host compatibility check | Verified (Amendment 31; `proofs/required_non_http_mismatch_followup.rs::non_http_mismatch_not_allowed`; `1 verified, 0 errors`, exit 0, no timeout) |
+| `ftp` with an exact `:authority` present and valid (`:authority=a`) | `HeaderResult::Ok(ValidRequest { scheme: ftp, authority: Some(a) })` | `uri_has_authority` derives true from presence, so a present `:authority` is validated and accepted when valid | Verified (Task 110; `p7_non_http_authority_present_check`, `p7_derived_context_authority_present_check`; runtime `non_http_present_authority_is_validated_and_accepted`, `non_http_authority_is_derived_from_headers_not_caller`) |
+| `ftp` with an exact `:authority` present but malformed (`:authority=bad host`) | `MalformedHeader(InvalidAuthority)` | derived presence establishes validation, and uri-host syntax is still enforced | Verified (Task 110; runtime `non_http_present_authority_is_validated_and_accepted`) |
+| `ftp` with no `:authority` (host alone) | `MalformedHeader(AuthorityNotAllowed)` | `host` alone never derives authority, so the target disclaims one | Verified (Amendment 30; `non_http_host_not_allowed`; Task 110 `p7_non_http_host_alone_check`, `p7_derived_context_host_only_check`) |
+| `ftp` with an exact `:authority=a` and `host=b` (conflict) | `MalformedHeader(AuthorityHostMismatch)` | derived presence makes the ordinary authority/Host compatibility rule apply, so differing values are a mismatch | Supersedes the earlier `non_http_mismatch_not_allowed` row under the Task 110 derived-presence rule; runtime `non_http_scheme_rejects_authority_and_host` |
 | ordinary `http`/`https` with neither `:authority` nor `host` | `MalformedHeader(MissingAuthority)` | mandatory authority | Verified (Amendment 30; `http_missing_authority_reject`) |
 | `:status` in a request | `MalformedHeader(UndefinedPseudo)` | response pseudo in request | Verified (Amendment 29; `pseudo_status_undefined`) |
 | undefined `:foo` | `MalformedHeader(UndefinedPseudo)` | undefined pseudo | Verified (Amendment 29; `pseudo_undefined_name`) |
@@ -727,6 +743,8 @@ table/priority/405 result.
 | CONNECT with `:scheme` or `:path` | `MalformedHeader(InvalidConnect)` | CONNECT form | Verified (Amendment 29; `connect_with_scheme`, `connect_with_path`) |
 | CONNECT missing `:authority` | `MalformedHeader(InvalidConnect)` | CONNECT form | Verified (Amendment 29; `connect_missing_authority`) |
 | CONNECT authority missing port (`a`) | `MalformedHeader(InvalidConnect)` | port required | Fresh shape verified (Amendment 21; `connect_missing_port_reject_proof`) |
+| ordinary CONNECT `:authority=a:443`, `host=b` | `MalformedHeader(AuthorityHostMismatch)` | ordinary CONNECT applies the same authority/Host compatibility rule | Verified (Task 110 amendment; `p7_connect_authority_host_conflict_check`; runtime `ordinary_connect_authority_and_host_must_match`) |
+| ordinary CONNECT `:authority=a:443`, `host=a:443` | `HeaderResult::Ok(ValidRequest { PathForm::Connect })` | matching `host` does not over-reject | Verified (Task 110 amendment; `p7_connect_authority_host_match_check`; runtime `ordinary_connect_authority_and_host_must_match`) |
 | CONNECT authority with empty/non-digit port (`a:`, `a:4x`) | `MalformedHeader(InvalidAuthority)` | malformed port syntax | Fresh validator verified (Amendment 21; `authority_validator_examples`) |
 | extended CONNECT: `:method=CONNECT`, `:protocol=websocket`, `:scheme=https`, `:path=/chat`, `:authority=server.example.com` | `HeaderResult::Ok(ValidRequest { PathForm::Origin, protocol: Some(websocket) })`; match dispatch separate | RFC 9220 §3 / RFC 8441 §4 | Verified header shape (Amendment 29; `extended_connect_valid`); dispatch not claimed here |
 | extended CONNECT missing `:scheme` or `:path` | `MalformedHeader(InvalidExtendedConnect)` | RFC 8441 §4 | Verified (Amendment 29; `extended_missing_scheme`, `extended_missing_path`) |
@@ -781,7 +799,7 @@ the missing input or the sign-off — an owner assignment is not an approval and
 | 2. Doubled separators, root-escaping `..`, encoded backslash, query, dot+trailing | Collapse repeated separators; reject root escape; reject `%5C`/`%5c`; split query before decode and exclude it from routing; preserve trailing slash per §5.4 | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K2 implementer for P4 containment/idempotence in later phases | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Every concrete §11.1 row that pinned this behavior is now example-verified on this snapshot (`/a/.` by `d_dot_trailing`; `/a/..` by `d_dotdot_trailing`; `/a?x=1` by `d_query_ignored`; `/a%3Fb` by `d_encoded_question`; `/` by `d_root`; `/a/../` by `d_dotdot_explicit_slash`; `/a/../b/` by `d_dotdot_trailing_segment`; `/a/./b` by `d_dot_removal`; `/a/%2e%2e/b` by `d_encoded_dotdot`; empty by `d_empty`; `a` by `d_non_origin_form`; Amendment 36, review 53 passed), with the repeated-separator, encoded-slash, and encoded-backslash rows already verified under Amendment 25. Still unverified: the oversized path/segment/count `Err(Limit(...))` row (numeric limits, item 6 territory) and the P4 containment/idempotence and separator/dot/query universal claims, none of which this example set proves. No approved normative list yet; the independent reviewer sign-off recorded in §15 is still outstanding. |
 | 3. IDs, duplicates, priority range/ties | `u32` nonzero unique ID; duplicate/zero rejected; `u32` priority; higher wins; equal-priority same-method overlap rejected; different methods independent; explicit HEAD precedence | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K3 implementer for the missing positive/table cases | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Task 52 adds four concrete table/ID/priority examples in `proofs/required_table_decision_deferred_examples.rs`, each one run (`1 verified, 0 errors`, exit 0) and independently reviewed pass (`review-e02-routing-boundary-examples-1.md`, no P0/P1): `zero_route_id_rejected_check` (`id = 0` → `!route_wf`, `!table_wf`), `duplicate_route_id_rejected_check` (shared `id = 7`, different patterns → `!table_wf`), `max_priority_ordering_check` (priorities `0` and `4294967295`; max wins), and `equal_priority_explicit_head_conflict_check` (two equal-priority explicit HEAD routes → `!no_conflicts`, `!table_wf`). Also retained: the GET/POST `no_conflicts`/selection examples, which assert neither `route_wf` nor `table_wf`. Still unverified: a positive accepted `route_wf`/`table_wf` proof, priorities other than the two endpoints, the general ID domain, a generalized HEAD-precedence result, and the §15 reviewer sign-off. These are examples only; no general ID/priority/table theorem is claimed. |
 | 4. OPTIONS precedence/ordering/unknown path | Explicit OPTIONS wins; discovery for known path; unknown path 404; `*` server-wide; lexicographic sorted/deduped allowed list; HEAD implied by GET | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K1/K4 implementers for the missing cases | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Task 52 adds one concrete 405 `Allow` ordering example, `method_not_allowed_ordering_check` (table POST/GET/DELETE, `PUT` request → `[DELETE, GET, HEAD, POST]`; `1 verified, 0 errors`, exit 0; independently reviewed, `review-e02-routing-boundary-examples-1.md` pass), which exercises lexicographic sorting and GET-implies-HEAD insertion. Still unverified or unapproved: a general ordering/deduplication result (the example has no duplicate route methods), the explicit-OPTIONS precedence and discovery rows beyond their single concrete examples (`explicit_options_route_win_check`, `options_discovery_contrast_check`), the empty-table `OptionsStar { allowed: [] }` outcome (still an unapproved proposed policy), and the §15 reviewer sign-off. Examples only; no general OPTIONS/405 theorem is claimed. |
-| 5. Authority/Host and CONNECT scope | RFC 9114 §4.3.1 authority/Host rules; lowercase HTTP/3 field names; scheme-appropriate `valid_authority`/`valid_host`/`valid_authority_port_required` for reg-name and port syntax; bracketed IP-literals validated by the kernel only for framing, nonempty interior, and an unreserved/sub-delims/`:`/`.` character set (admits IPvFuture text), with full IPv6/IPvFuture grammar an explicit adapter precondition; malformed syntax yields `InvalidAuthority`/`InvalidHost`; CONNECT requires a nonempty numeric port; extended CONNECT applies `authority_host_compatible` so a present `host` must match `:authority` (`AuthorityHostMismatch`); ordinary and extended CONNECT forms validated and rejected as `UnsupportedConnect`; SETTINGS negotiation outside kernel | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K1 implementer for the kernel cases; adapter implementer for the bracketed IP-literal precondition recorded in `TCB.md` | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Approval still cannot be claimed, because the item depends on an open adapter assumption. The kernel validates bracketed IP-literals only for bracket framing, nonempty interior, and character set; full RFC 3986 IPv6/IPvFuture grammar is delegated to the TQUIC adapter. Typed adapter-boundary evidence for that assumption and a scoped independent review of it now exist (Task 67; `crates/tquic-adapter/src/lib.rs` and `crates/tquic-adapter/tests/ip_literal.rs`, 9 integration tests, one passing run `9 passed; 0 failed`, exit 0, on `tquic = "=1.6.0"`; reviewed by GPT-6 Luna High in `reports/review-task-67-adapter-fix-3.md`, VERDICT: pass, no P0/P1, that review file records no date). In `TCB.md` the assumption nevertheless stays **BLOCKED**, because that evidence is typed-boundary only: no real HTTP/3 event/list decode, live pre-kernel path, end-to-end request handling, E07, or kernel behavior was exercised, and no reviewer has accepted the premise for the integrated path. The adapter-supplied `uri_has_authority` bit (true iff an exact `:authority` field is present) is likewise covered only at the typed boundary, which the fix review did not separately accept. Item 5 cannot unblock until live HTTP/3 event-path evidence shows grammatically invalid bracketed values are rejected before kernel input, that assumption review is closed in `TCB.md` with an independent reviewer record, and the §15 sign-off is recorded. No universal authority/IP-literal theorem is claimed. |
+| 5. Authority/Host and CONNECT scope | RFC 9114 §4.3.1 authority/Host rules; lowercase HTTP/3 field names; scheme-appropriate `valid_authority`/`valid_host`/`valid_authority_port_required` for reg-name and port syntax; bracketed IP-literals validated by the kernel only for framing, nonempty interior, and an unreserved/sub-delims/`:`/`.` character set (admits IPvFuture text), with full IPv6/IPvFuture grammar an explicit adapter precondition; malformed syntax yields `InvalidAuthority`/`InvalidHost`; CONNECT requires a nonempty numeric port; ordinary and extended CONNECT apply `authority_host_compatible` so a present `host` must match `:authority` (`AuthorityHostMismatch`); ordinary and extended CONNECT forms validated and rejected as `UnsupportedConnect`; SETTINGS negotiation outside kernel | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; K1 implementer for the kernel cases; adapter implementer for the bracketed IP-literal precondition recorded in `TCB.md` | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence. Approval still cannot be claimed, because the item depends on an open adapter assumption. The kernel validates bracketed IP-literals only for bracket framing, nonempty interior, and character set; full RFC 3986 IPv6/IPvFuture grammar is delegated to the TQUIC adapter. Typed adapter-boundary evidence for that assumption and a scoped independent review of it now exist (Task 67; `crates/tquic-adapter/src/lib.rs` and `crates/tquic-adapter/tests/ip_literal.rs`, 9 integration tests, one passing run `9 passed; 0 failed`, exit 0, on `tquic = "=1.6.0"`; reviewed by GPT-6 Luna High in `reports/review-task-67-adapter-fix-3.md`, VERDICT: pass, no P0/P1, that review file records no date). In `TCB.md` the assumption nevertheless stays **BLOCKED**, because that evidence is typed-boundary only: no real HTTP/3 event/list decode, live pre-kernel path, end-to-end request handling, E07, or kernel behavior was exercised, and no reviewer has accepted the premise for the integrated path. The adapter-supplied `uri_has_authority` bit (true iff an exact `:authority` field is present) is likewise covered only at the typed boundary, which the fix review did not separately accept. Task 110 reconciles the specification with the decided derived-presence rule (§8.3): a present non-HTTP `:authority` is validated and accepted when valid, host-alone stays `AuthorityNotAllowed`, and ordinary CONNECT applies the authority/Host compatibility rule (§8.4), each with concrete Verus and runtime regressions. That resolves documentation drift and adds example evidence only; it is **not** independent review, does **not** unblock this item, and does **not** accept the adapter boundary. Item 5 cannot unblock until live HTTP/3 event-path evidence shows grammatically invalid bracketed values are rejected before kernel input, that assumption review is closed in `TCB.md` with an independent reviewer record, and the §15 sign-off is recorded. No universal authority/IP-literal theorem is claimed. |
 | 6. Numeric safe defaults/envelope | Proposed table in §10.1; startup-validated and immutable; independent sign-off required | **BLOCKED** — owner-approved working baseline; independent spec sign-off pending | Independent reviewer for sign-off; project owner for resource-policy justification | The project owner accepted this proposal as a working baseline for implementation (2026-11-25), but that is not independent spec approval and not E02 evidence, and no figure is approved. There is still no resource-policy or benchmark evidence for any default. `p8_default_envelope_check` verifies only that the proposed values produce the stated arithmetic envelope (`1,079,788,548` comparison units); it proves only arithmetic for the proposed values, not that the values are appropriate, and §10.1 already labels every figure as proposed for sign-off. Item 6 cannot unblock until each default (including `max_method_bytes`) is justified against resource policy and test/benchmark evidence and the §15 sign-off is recorded. |
 | 7. p99 overhead budget | No numeric budget; requires Phase-5 reproducible baseline and US-047 sign-off | **BLOCKED** — unresolved | Project owner + independent reviewer | No p99 budget can be agreed before Phase-5 reproducible baseline evidence (PRD Q22/US-047). |
 
@@ -1071,6 +1089,13 @@ Current-snapshot bounded runs (pinned Phase-0 toolchain, normal sandbox, 90s cap
   `1 verified, 0 errors`; 0 timeouts, 0 retries. GPT-6 Luna High's task-level review
   `review-header-authority-connect-1.md` returned **pass** with no P0/P1. Command pattern:
   `timeout 90s "$T/verus-x86-linux/verus" --crate-type lib --num-threads 1 --verify-only-module required_header_authority_connect --verify-function <fn> proofs/required_header_authority_connect.rs`.
+  **Historical/superseded (Task 110 amendment 2):** `non_http_authority_not_allowed` is a
+  historical *model* example only, not current shipped-validator evidence. It relies on the model's
+  explicit caller-supplied `HeaderContext { uri_has_authority: false }` combined with a present
+  `:authority`, an input the shipped `validate_headers` can no longer produce because it derives the
+  fact from exact `:authority` presence (true here). Under derived presence a valid present
+  non-HTTP `:authority` is accepted; the current result is evidenced by the Task 110 proofs and
+  runtime regressions in §8.3/§11.3, not by this row.
 - Header duplicates/limits follow-up `proofs/required_header_duplicates_limits.rs` (6 fresh
   functions; imports the live model). Five passed once with the pinned toolchain, normal sandbox,
   90s cap: `duplicate_host_check`, `empty_host_check`, `duplicate_protocol_check`,
@@ -1091,7 +1116,16 @@ Current-snapshot bounded runs (pinned Phase-0 toolchain, normal sandbox, 90s cap
   (`:scheme=ftp`, `uri_has_authority=false`, differing `:authority=a` and `host=b`) returned
   `1 verified, 0 errors`, exit **0**, no timeout, and asserts
   `HeaderResult::Err(HeaderError::AuthorityNotAllowed)`. These are concrete examples, not P1–P8
-  theorems.
+  theorems. **Historical/superseded (Task 110 amendment 2):** the `non_http_mismatch_not_allowed`
+  row is a historical *model* example only, not current shipped-validator evidence. Like the row
+  above it relies on the model's caller-supplied `HeaderContext { uri_has_authority: false }`
+  together with a present `:authority`, an input the shipped `validate_headers` cannot produce
+  because it derives presence from the exact `:authority` field (true here). With derived presence
+  true, the ordinary authority/Host compatibility rule applies, so `:authority=a` + `host=b` is now
+  `AuthorityHostMismatch`, not `AuthorityNotAllowed`; the current result is evidenced by the runtime
+  regression `non_http_scheme_rejects_authority_and_host` (with presence derivation established by
+  `p7_derived_context_authority_present_check`) and the ordinary-CONNECT analogue
+  `p7_connect_authority_host_conflict_check` in §8.3/§11.3, not by this historical row.
 - **Historical failure (not current evidence):** `proofs/required_te_list_followup.rs`,
   `te_comma_list_invalid_check` (`te: trailers, deflate`) **failed** with exit **1**,
   `0 verified, 1 error` at helper line 76, no timeout, and was not retried. It is preserved only as

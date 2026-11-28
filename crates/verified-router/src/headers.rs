@@ -11,8 +11,10 @@
 //! remain open working assumptions.
 //!
 //! Non-HTTP schemes follow the user's decision: `uri_has_authority` is derived
-//! from the presence of an exact `:authority` field, and a lone `host` is
-//! rejected with `AuthorityNotAllowed` when the target disclaims an authority.
+//! from the presence of an exact `:authority` field. A present `:authority` is
+//! therefore validated against the `uri-host [":" port]` syntax and accepted when
+//! valid, while a lone `host` derives no authority and is rejected with
+//! `AuthorityNotAllowed`.
 
 /// One ordered decoded field: raw name and raw value bytes, unchanged.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -396,13 +398,16 @@ fn finalize_connect(
                 return HeaderResult::Err(HeaderError::InvalidConnect);
             }
             match authority {
-                Some(a) if valid_authority_port_required(&a) => HeaderResult::Ok(ValidRequest {
-                    method: METHOD_CONNECT.to_vec(),
-                    scheme: None,
-                    path: PathForm::Connect,
-                    authority: Some(a),
-                    protocol: None,
-                }),
+                Some(a) if valid_authority_port_required(&a) => match host {
+                    Some(h) if h != &a => HeaderResult::Err(HeaderError::AuthorityHostMismatch),
+                    _ => HeaderResult::Ok(ValidRequest {
+                        method: METHOD_CONNECT.to_vec(),
+                        scheme: None,
+                        path: PathForm::Connect,
+                        authority: Some(a),
+                        protocol: None,
+                    }),
+                },
                 _ => HeaderResult::Err(HeaderError::InvalidConnect),
             }
         }

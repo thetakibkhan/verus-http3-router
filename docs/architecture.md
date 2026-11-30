@@ -9,7 +9,7 @@ not claim that the verified kernel exists yet.
 ```text
 UDP
   -> TQUIC: QUIC + TLS + QPACK + HTTP/3 events        [unverified by this project]
-  -> Thin adapter: ordered (name bytes, value bytes)  [unverified; audited + fuzzed]
+  -> Thin adapter: ordered (name bytes, value bytes)  [unverified; typed boundary fuzzed, audit pending]
   -> Verus-verified, synchronous kernel:
        K1  HTTP/3 request pseudo-header validation
        K2  percent-decode, canonicalize, validate path
@@ -29,6 +29,9 @@ Only the synchronous kernel is in scope for the P1–P8 proofs (PRD §4).
   decision, never a handler, so no async enters the verified boundary. Target of P1–P8.
 - **Adapter** (`crates/tquic-adapter`): lossless translation from TQUIC `Headers` events to
   the kernel's ordered name/value input. Must not decode, reorder, or drop duplicates (PRD Q12).
+  The typed boundary has been fuzzed and targeted review/fix rounds have been performed;
+  independent US-039 adapter audit and assumption sign-off are still pending, so the adapter
+  remains trusted-but-unverified.
 - **Demo server** (`examples/http3-server`): loopback TQUIC server plus async dispatch, used to
   demonstrate real HTTP/3 header reception (Phase 0).
 

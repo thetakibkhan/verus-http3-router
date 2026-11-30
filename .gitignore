@@ -1,24 +1,7 @@
 # Router project .gitignore — local-only branches, no secrets in history.
-# Keeps source, specs, proofs, required fixtures, lockfiles, and repro configs tracked.
-
-# Ignore Herdsman runtime output by default, while allowing authored route
-# plans, reports, and the hosted Phase 0 proof artifact logs to be tracked.
-.herdsman/**
-!.herdsman/
-!.herdsman/verified-http3-router-2026-11-24/
-!.herdsman/verified-http3-router-2026-11-24/*.md
-!.herdsman/verified-http3-router-2026-11-24/reports/
-!.herdsman/verified-http3-router-2026-11-24/reports/*.md
-!.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/
-.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/*
-!.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/
-.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/*
-!.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/versions.log
-!.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/valid.log
-!.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/invalid.log
-
-# Phase 1 reviews remain local until their phase is ready to publish.
-.herdsman/verified-http3-router-2026-11-24/reports/review-t-spec-*.md
+# Keeps source, specs, proofs, lockfiles, and repro configs tracked.
+# Herdsman orchestration output is ignored at the end of this file; only exact,
+# reviewed public evidence files are re-included there.
 
 # --- Rust / Cargo ---
 /target/
@@ -97,20 +80,15 @@ secrets/
 *.p12
 *.pfx
 id_*_rsa
-!tests/fixtures/**
+# No broad re-inclusion under docs/, proofs/, specs/, or tests/fixtures/:
+# secret-like files there stay ignored unless an exact reviewed path is added.
 
 # --- Node / tooling sidecars (if docs tooling appears) ---
 node_modules/
 
-# --- Explicitly keep required inputs even if a rule above is broad ---
+# --- Exact required inputs kept despite any broad rules above ---
 !Cargo.lock
 !rust-toolchain.toml
-!docs/**
-!src/**
-!specs/**
-!proofs/**
-!tests/fixtures/**
-!benches/**
 
 # Phase 0 tool downloads and local demo certificates.
 /.phase0-tools/
@@ -118,7 +96,18 @@ node_modules/
 # Local CommandCode session state: generated permission settings and personal taste notes.
 /.commandcode/
 
-# Keep the three small logs that attest the hosted valid/invalid proof run.
+# --- Herdsman orchestration output (local by default) ---
+# Keep any .herdsman plan, report, log, or proof out of the index unless it is
+# one of the exact, reviewed Phase 0 public evidence files listed below.
+.herdsman/**
+# Re-include only the parent directories needed to reach those exact files.
+!.herdsman/verified-http3-router-2026-11-24/
+!.herdsman/verified-http3-router-2026-11-24/reports/
+!.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/
+!.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/
+# Reviewed public Phase 0 evidence (hosted proof run 45646863052).
+!.herdsman/verified-http3-router-2026-11-24/reports/t-phase0.md
+!.herdsman/verified-http3-router-2026-11-24/reports/review-hosted-phase0-1.md
 !.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/versions.log
 !.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/valid.log
 !.herdsman/verified-http3-router-2026-11-24/reports/t-phase0-logs/hosted-run-45646863052/invalid.log

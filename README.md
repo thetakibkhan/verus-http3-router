@@ -8,7 +8,20 @@ This workspace contains the Phase 0 toolchain proof and loopback HTTP/3 demo.
 | `tquic-adapter` | TQUIC-to-kernel integration scaffold | Outside the verification boundary |
 | `http3-server` | Loopback QUIC/TLS server that records incoming HTTP/3 headers | Covered by the header-log test and demo probe |
 
-The standalone Verus smoke proof verifies one bounded increment. P1–P8 remain open.
+The standalone Verus smoke proof verifies one bounded increment. It does not prove P1–P8 and
+is not evidence of production readiness; both are later-phase work. See
+[docs/phase0-verification-status.md](docs/phase0-verification-status.md) for the evidence
+boundary.
+
+## Documentation
+
+- [Architecture overview](docs/architecture.md) — trust boundary and components.
+- [Phase 0 verification status](docs/phase0-verification-status.md) — what the Phase 0 evidence does and does not cover.
+- [Repository metadata recommendations](docs/repository-metadata-recommendations.md) — badges, security, and repository settings (not applied).
+- [PRD](docs/VERIFIED_HTTP3_ROUTER_PRD.md) — requirements baseline (P1–P8, Q1–Q30, phases).
+- [Boss plan](docs/verus-verified-router-plan.md) — architecture and verification roadmap.
+- [Formal specification](docs/formal-specification.md) — draft spec stub, pending E02 sign-off.
+- [TCB.md](TCB.md) — trusted computing base and proof exemptions.
 
 ## Linux x86-64 setup
 

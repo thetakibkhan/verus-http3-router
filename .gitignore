@@ -34,6 +34,8 @@ qlog/
 # --- Fuzzing (keep committed seeds/corpus; ignore live outputs) ---
 fuzz/target/
 fuzz/artifacts/
+# Generated output from the K2 campaign launcher.
+/crates/verified-router/fuzz-artifacts/
 fuzz/corpus/crashes/
 fuzz/corpus/queue/
 **/afl-out/

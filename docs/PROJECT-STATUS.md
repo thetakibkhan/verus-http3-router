@@ -5,8 +5,10 @@
 file.
 
 **Goal:** Complete every epic in the approved PRD and technical plan with local task branches,
-small Conventional Commits, real verification evidence, and independent review. No remote pushes
-or PRs. Do not weaken proofs, specifications, security guarantees, or release gates.
+small Conventional Commits, real verification evidence, and independent review. The reviewed
+integration snapshot was published to GitHub `main` on 2026-12-02 by explicit user
+authorization; no PR was opened, and incomplete task branches remain local. Do not weaken
+proofs, specifications, security guarantees, or release gates.
 
 ## Delivery state
 
@@ -51,8 +53,8 @@ Only E01 has previously been reported as meeting its epic DoD. No other epic is 
 ## Integration branch and accepted slice
 
 - Clean integration worktree: `/home/takib/Documents/arafat-vai-office/worktrees/integration`.
-- Branch: `local/integration` at `21127f9`, based on the clean `main` snapshot `75ad11f` and
-  the normal Task174 merge `2d84c54`.
+- Branch: `local/integration`; its initial GitHub `main` snapshot was `0832ab5` on 2026-12-02.
+  It includes the normal Task174 merge `2d84c54` and subsequent accepted work.
 - E01 Phase 0 plus the reviewed Task174 hygiene/docs baseline were merged normally from
   `local/t-repo-hygiene`. The integration worktree is clean. Internal Herdsman plans stay on the
   original worktrees; the five required Phase 0 evidence files remain tracked in integration.
@@ -62,9 +64,9 @@ Only E01 has previously been reported as meeting its epic DoD. No other epic is 
   refinement proof; P2 stale TCB opening; P2 clarify narrow E02 sign-off versus holistic sign-off.
   No K1/kernel acceptance is claimed. Task 124's accepted-tree replay remains outstanding; E07
   remains outside this branch until K1–K4 dependencies are accepted.
-- Phase 0's published branch has 11 commits beyond `main`; its cumulative tree includes internal
-  `.herdsman/` plans/reports/logs alongside public code and docs. Do not merge it wholesale until
-  repository hygiene separates internal artifacts and preserves the required verification evidence.
+- Phase 0's published branch `local/t-phase0-spike` remains at `05be778`, now an ancestor of
+  the published `main`. The current public tree preserves required Phase 0 evidence and excludes
+  internal plan files; no history was rewritten.
 - Task 210 on `local/t-k3k4-table-match` has these reported passing gates: focused K3 Cargo 24/24;
   full locked/offline Cargo 147 passed across 14 targets (17 compile-fail doctests); Verus table 83
   verified; Verus matcher 172 verified; all exit 0. Its independent review passed for the scoped
